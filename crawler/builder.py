@@ -15,6 +15,8 @@ from .references import parse_references
 
 LOGGER = logging.getLogger(__name__)
 
+_FIT_MIN_RATIO = 0.2
+_FIT_FALLBACK_MAX_CHARS = 500
 _GUARDRAIL_SECTION_RATE_WARN = 0.45
 _GUARDRAIL_MIN_SECTIONS = 4
 _GUARDRAIL_MIN_REMOVED = 2
@@ -51,18 +53,28 @@ def build_document_from_result(
     markdown = _ensure_markdown(result)
 
     fit_candidate = getattr(markdown, "fit_markdown", None) or ""
-    fit_markdown = fit_candidate if fit_candidate.strip() else ""
+    fit_stripped = fit_candidate.strip()
+    fit_markdown = fit_candidate if fit_stripped else ""
     raw_markdown = markdown.raw_markdown or ""
+    raw_stripped = raw_markdown.strip()
     citations_markdown = markdown.markdown_with_citations or ""
-    primary_markdown = (
-        fit_markdown
-        or (citations_markdown if citations_markdown.strip() else "")
-        or raw_markdown
+    fallback_markdown = (
+        citations_markdown if citations_markdown.strip() else raw_markdown
     )
+    if not fit_markdown:
+        primary_markdown = fallback_markdown
+    elif (
+        raw_stripped
+        and len(fit_stripped) < _FIT_FALLBACK_MAX_CHARS
+        and len(fit_stripped) < _FIT_MIN_RATIO * len(raw_stripped)
+    ):
+        # Pruning can collapse a short or table-heavy page to just its heading.
+        primary_markdown = fallback_markdown
+    else:
+        primary_markdown = fit_markdown
+
     if not raw_markdown:
         raw_markdown = primary_markdown
-    if not primary_markdown.strip():
-        primary_markdown = raw_markdown
     resolved_mode = cast(DedupMode, "off" if dedup_mode == "off" else "exact")
     cleaned_markdown, dedup_stats = dedup_markdown(primary_markdown, mode=resolved_mode)
 

@@ -63,7 +63,7 @@ This module groups the internal data pipeline that turns raw Crawl4AI results in
 1. Crawl layer passes `CrawlResult` into `build_document_from_result`.
 2. Metadata is normalized (`requested_url`, `resolved_url`, title aliases).
 3. Failed results return immediately as `CrawledDocument(status="failed")` with reason.
-4. Successful results ensure markdown availability and select best content variant (`fit_markdown` → citations → raw).
+4. Successful results ensure markdown availability and select best content variant (`fit_markdown` → citations → raw), falling back to citations/raw when pruning collapses `fit_markdown` to a tiny fragment (< 500 stripped chars and < 20% of stripped raw length).
 5. References are parsed from markdown or reconstructed from link metadata.
 6. Selected Markdown is deduplicated per document; references and `raw_markdown` retain their separate source data.
 7. Completed `CrawledDocument` is returned to API/CLI/MCP layers.

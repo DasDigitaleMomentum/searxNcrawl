@@ -228,7 +228,7 @@ async def _execute_capture_flow(
     pattern = re.compile(completion_url_pattern)
     started = monotonic()
 
-    await ensure_chromium()
+    await ensure_chromium(allow_cdp=False)
 
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=headless)

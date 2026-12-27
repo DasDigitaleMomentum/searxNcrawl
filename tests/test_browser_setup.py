@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import sys
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 import crawler
+import crawler.site as site
 from crawler import browser_setup
 
 
@@ -94,6 +96,166 @@ async def test_disabled_does_not_start_subprocess(fake_exec, monkeypatch) -> Non
     await browser_setup.ensure_chromium()
 
     assert fake_exec.calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("endpoint", ["https://browser.example", "ws://localhost:9222"])
+async def test_cdp_skips_install_without_marking_local_chromium_ready(
+    fake_exec, monkeypatch, endpoint
+) -> None:
+    monkeypatch.setenv("SEARXNCRAWL_CDP_URL", endpoint)
+    await browser_setup.ensure_chromium()
+    assert fake_exec.calls == []
+
+    monkeypatch.setenv("SEARXNCRAWL_CDP_URL", "  \t ")
+    await browser_setup.ensure_chromium()
+    assert len(fake_exec.calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "file:///tmp/browser",
+        "http://",
+        "ws://bad host",
+        "https://host:bad",
+        "http://host\\evil:9222",
+        "http://localhost:9222/\x07bad",
+    ],
+)
+async def test_invalid_cdp_url_fails_before_install(
+    fake_exec, monkeypatch, endpoint
+) -> None:
+    monkeypatch.setenv("SEARXNCRAWL_CDP_URL", endpoint + "?token=private")
+    with pytest.raises(ValueError, match="SEARXNCRAWL_CDP_URL") as exc:
+        await browser_setup.ensure_chromium()
+    assert "private" not in str(exc.value)
+    assert fake_exec.calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("endpoint", ["ws://localhost:9222", "not-a-valid-url"])
+async def test_ensure_chromium_allow_cdp_false_ignores_cdp_env(
+    fake_exec, monkeypatch, endpoint
+) -> None:
+    monkeypatch.setenv("SEARXNCRAWL_CDP_URL", endpoint)
+    await browser_setup.ensure_chromium(allow_cdp=False)
+    assert len(fake_exec.calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "cdp_url, secret, expected_endpoint",
+    [
+        (
+            "http://127.0.0.1:9222?token=SUPERSECRET_HTTP",
+            "SUPERSECRET_HTTP",
+            "http://127.0.0.1:9222",
+        ),
+        (
+            "http://alice:SUPERSECRET_BASIC@127.0.0.1:9222",
+            "SUPERSECRET_BASIC",
+            "http://127.0.0.1:9222",
+        ),
+        (
+            "ws://alice:SUPERSECRET_WS@127.0.0.1:9222/devtools/browser/1",
+            "SUPERSECRET_WS",
+            "ws://127.0.0.1:9222",
+        ),
+        (
+            "wss://browser.example:9443/devtools/browser/SUPERSECRET_PATH",
+            "SUPERSECRET_PATH",
+            "wss://browser.example:9443",
+        ),
+    ],
+)
+async def test_open_crawler_redacts_cdp_secrets_and_disables_file_logging(
+    cdp_url, secret, expected_endpoint
+) -> None:
+    captured: dict = {}
+
+    class FailingCrawler:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        async def __aenter__(self):
+            raise RuntimeError(f"CDP endpoint at {cdp_url} is not ready")
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    cfg = SimpleNamespace(cdp_url=cdp_url)
+    with pytest.raises(RuntimeError) as excinfo:
+        async with browser_setup.open_crawler(FailingCrawler, cfg):
+            pass
+
+    message = str(excinfo.value)
+    assert expected_endpoint in message
+    assert secret not in message
+    assert "logger" in captured
+    assert captured["logger"].log_file is None
+    assert captured["logger"].verbose is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "module, crawl",
+    [(crawler, crawler.crawl_page_async), (site, site.crawl_site_async)],
+    ids=["page", "site"],
+)
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        None,
+        " \t ",
+        " http://[::1]:9222 ",
+        "wss://browser.example/devtools/browser/id?key=test",
+    ],
+    ids=["unset", "blank", "loopback", "remote"],
+)
+@pytest.mark.parametrize("authenticated", [False, True])
+async def test_cdp_browser_config(
+    monkeypatch, tmp_path, module, crawl, endpoint, authenticated
+) -> None:
+    if endpoint is not None:
+        monkeypatch.setenv("SEARXNCRAWL_CDP_URL", endpoint)
+    state = tmp_path / "state.json"
+    if authenticated:
+        state.write_text('{"cookies": [], "origins": []}', encoding="utf-8")
+    auth = {"storage_state": str(state)} if authenticated else None
+
+    url = "https://example.com"
+    doc = SimpleNamespace(request_url=url, status="success")
+    factory = MagicMock()
+    factory.return_value.__aenter__.return_value = SimpleNamespace(
+        arun=AsyncMock(return_value=[doc])
+    )
+    monkeypatch.setattr(module, "AsyncWebCrawler", factory)
+    monkeypatch.setattr(
+        module, "build_document_from_result", lambda result, **kw: result
+    )
+
+    await crawl(url, auth=auth)
+
+    config = factory.call_args.kwargs.get("config")
+    cdp_url = (endpoint or "").strip() or None
+    if not cdp_url and not auth:
+        assert config is None
+        return
+    assert config.cdp_url == cdp_url
+    assert config.storage_state == (str(state.resolve()) if auth else None)
+    assert config.create_isolated_context is bool(cdp_url)
+    assert config.cdp_cleanup_on_close is bool(cdp_url)
+    assert config.use_persistent_context is False
+    if cdp_url:
+        assert config.verbose is False
+        logger = factory.call_args.kwargs.get("logger")
+        assert logger is not None
+        assert logger.log_file is None
+        assert logger.verbose is False
+    else:
+        assert "logger" not in factory.call_args.kwargs
 
 
 @pytest.mark.asyncio

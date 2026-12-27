@@ -65,7 +65,7 @@ docker compose up --build
 }
 ```
 
-The first crawl downloads Playwright's Chromium once (about 550 MB on disk); later starts reuse it. On Linux hosts without the browser's system libraries, run `uvx --from searxncrawl playwright install --with-deps chromium` once.
+By default, the first crawl downloads Playwright's Chromium once (about 550 MB on disk) and later starts reuse it. Set [`SEARXNCRAWL_CDP_URL`](installation.md#existing-chromium-over-cdp) to use an existing browser. On Linux hosts without the local browser's system libraries, run `uvx --from searxncrawl playwright install --with-deps chromium` once.
 
 **Protected SearXNG instances:**
 

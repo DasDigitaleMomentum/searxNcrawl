@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `SEARXNCRAWL_CDP_URL` to connect page crawls, site crawls, and `search(include_content=true)` to an existing or remote Chromium browser over CDP (`http://`, `https://`, `ws://`, `wss://`) using isolated browser contexts, skipping local Chromium auto-install, and redacting CDP credentials/tokens from Crawl4AI logs and connection errors.
+
 ## [0.33.2] - 2026-11-05
 
 ### Changed

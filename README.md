@@ -107,7 +107,7 @@ code --add-mcp '{"name":"searxncrawl","command":"uvx","args":["searxncrawl"],"en
 }
 ```
 
-The first crawl downloads Playwright's Chromium once (about 550 MB). For Docker, HTTP transport and other setups see [Installation](docs/usage/installation.md) and [MCP server](docs/usage/mcp-server.md).
+By default, the first crawl downloads Playwright's Chromium once (about 550 MB). To use an existing Chromium browser, set `SEARXNCRAWL_CDP_URL` to its [CDP endpoint](docs/usage/installation.md#existing-chromium-over-cdp). For Docker and HTTP transport see [Installation](docs/usage/installation.md) and [MCP server](docs/usage/mcp-server.md).
 
 - **Claude Desktop bundle:** download `searxncrawl-<version>.mcpb` from [GitHub Releases](https://github.com/DasDigitaleMomentum/searxNcrawl/releases/latest) and open it in Claude Desktop.
 - **Smithery users:** use the direct installation above or the native bundle; see the [Smithery transition](docs/registry.md#smithery-transition).
@@ -222,7 +222,7 @@ Yes. Capture a session once with `crawl-capture`, then pass the saved `storage_s
 <details>
 <summary><b>Why is the first crawl slow?</b></summary>
 
-The first crawl downloads Playwright's Chromium (about 550 MB on disk). Later runs reuse it. Set `PLAYWRIGHT_AUTO_INSTALL=false` where browsers are provisioned separately.
+The first local crawl downloads Playwright's Chromium (about 550 MB on disk). Later runs reuse it. Set `PLAYWRIGHT_AUTO_INSTALL=false` where browsers are provisioned separately.
 </details>
 
 <details>

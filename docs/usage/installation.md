@@ -6,13 +6,19 @@ searxNcrawl runs as an MCP server, a set of CLI tools and a Python package. Pick
 
 ## uvx (no clone)
 
-Run the MCP server from [PyPI](https://pypi.org/project/searxncrawl/), no clone or virtualenv. Chromium is downloaded automatically on the first crawl.
+Run the MCP server from [PyPI](https://pypi.org/project/searxncrawl/), no clone or virtualenv. By default, Chromium is downloaded automatically on the first crawl.
 
 ```bash
 SEARXNG_URL=http://your-searxng:8888 uvx searxncrawl
 ```
 
 The latest development version runs straight from GitHub with `uvx --from git+https://github.com/DasDigitaleMomentum/searxNcrawl searxncrawl`.
+
+## Existing Chromium over CDP
+
+Set `SEARXNCRAWL_CDP_URL` to a trusted Chrome DevTools Protocol endpoint, for example `http://127.0.0.1:9222` or `wss://browser.example/devtools/browser/<id>`. HTTP(S) and WebSocket (WS/WSS) URLs are supported. Leave it unset or blank to use local Chromium.
+
+With CDP enabled, page and site crawls skip local Chromium installation. Each crawl uses an isolated context with any supplied `storage_state`, leaving the browser's signed-in tabs separate. This also applies to `search` with `include_content=true`.
 
 ## Docker Compose
 
@@ -29,6 +35,7 @@ docker compose up --build
 | `MCP_PORT`                  | `9555`                    | MCP server HTTP port                                          |
 | `LOG_LEVEL`                 | `INFO`                    | MCP server log level (DEBUG, INFO, WARNING, ERROR, CRITICAL) |
 | `PLAYWRIGHT_AUTO_INSTALL`   | `true`                    | Download Playwright's Chromium automatically before the first browser launch if it is missing. Set to `false` where browsers are provisioned separately |
+| `SEARXNCRAWL_CDP_URL`       | unset                     | [Connect to an existing Chromium browser](#existing-chromium-over-cdp) at an endpoint reachable from the container |
 | `FASTMCP_HTTP_HOST_ORIGIN_PROTECTION` | `false` in locked FastMCP 4.1.3 | Set `true` to enable request-time Host/Origin checks |
 | `FASTMCP_HTTP_ALLOWED_HOSTS` | (FastMCP defaults) | JSON list of trusted HTTP Host headers when protection is enabled, for example `["mcp.example.com"]` |
 

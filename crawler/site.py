@@ -16,7 +16,7 @@ from crawl4ai.deep_crawling.bfs_strategy import FilterChain
 from crawl4ai.deep_crawling.dfs_strategy import DFSDeepCrawlStrategy
 from crawl4ai.deep_crawling.filters import DomainFilter
 
-from .browser_setup import ensure_chromium
+from .browser_setup import browser_config_kwargs, ensure_chromium, open_crawler
 from .builder import build_document_from_result
 from .page_hooks import install_reload_hook
 from .auth import AuthInput, resolve_auth
@@ -129,15 +129,16 @@ async def crawl_site_async(
     seen_urls: Set[str] = set()
     errors: List[Dict[str, str]] = []
 
-    resolved_auth = resolve_auth(auth)
     effective_timeout = timeout if timeout is not None else DEFAULT_SITE_TIMEOUT
-    browser_cfg = BrowserConfig(
-        use_persistent_context=False,
-        storage_state=resolved_auth.storage_state if resolved_auth else None,
+    browser_kwargs = browser_config_kwargs(resolve_auth(auth))
+    browser_cfg = (
+        BrowserConfig(use_persistent_context=False, **browser_kwargs)
+        if browser_kwargs
+        else None
     )
 
     await ensure_chromium()
-    async with AsyncWebCrawler(config=browser_cfg) as crawler:
+    async with open_crawler(AsyncWebCrawler, browser_cfg) as crawler:
         if wants_page_reload(config):
             install_reload_hook(crawler)
         try:

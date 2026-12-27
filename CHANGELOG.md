@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Fall back to `citations`/`raw_markdown` in `crawler/builder.py` when Crawl4AI pruning collapses `fit_markdown` to a short fragment (< 500 stripped chars and < 20% of stripped `raw_markdown`), preventing short or table-heavy pages from losing their body while keeping substantive pruned articles intact.
+
 ## [0.33.2] - 2026-11-05
 
 ### Changed
